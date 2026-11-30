@@ -1,0 +1,368 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Esquadrão Espelho</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+/* Layout: gabinete de fliperama — placar em cima, tela quadrada em pixels no meio, botões embaixo.
+   Visual 8-bit, tema único escuro de propósito, paleta curta de 8 cores definida aqui. */
+:root{
+  --c0:#0D0B14; --c1:#22203A; --c2:#3E3B65; --c3:#F2F0E5; --c4:#FFD23F; --c5:#F2724B; --c6:#E43B6D; --c7:#5BD970; --c8:#3EC5E8; --c9:#9A6BFF;
+  --px:"Press Start 2P", "Courier New", monospace;
+  --txt:"VT323", "Courier New", monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{background:var(--c0)}
+body{color:var(--c3);font-family:var(--txt);font-size:20px;line-height:1.2;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:16px 28px}
+.wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+h1{font-family:var(--px);font-weight:400;font-size:clamp(14px,4.2vw,24px);margin:0;color:var(--c4);text-shadow:3px 3px 0 var(--c6);letter-spacing:1px;line-height:1.3}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px;font-family:var(--px);font-size:clamp(9px,2.4vw,12px);flex-wrap:wrap;
+  background:var(--c1);border:4px solid var(--c2);padding:8px 10px}
+.hud b{color:var(--c4);font-weight:400}
+.hearts{display:flex;gap:4px}
+.hearts svg{width:16px;height:14px}
+.screen{position:relative;width:100%;aspect-ratio:1/1;border:4px solid var(--c2);background:var(--c0)}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;cursor:crosshair}
+.banner{position:absolute;left:0;right:0;top:24%;text-align:center;font-family:var(--px);font-size:clamp(14px,4.6vw,26px);color:var(--c3);text-shadow:3px 3px 0 var(--c6);pointer-events:none}
+.banner[hidden],.overlay[hidden]{display:none!important}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:14px}
+.win{background:var(--c1);border:4px solid var(--c3);box-shadow:0 0 0 4px var(--c0),0 0 0 8px var(--c2);padding:18px 16px;max-width:360px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.win h2{font-family:var(--px);font-weight:400;font-size:clamp(14px,4vw,18px);line-height:1.5;margin:0;color:var(--c4)}
+.win p{margin:0;font-size:21px}
+.win .dim{color:#B5B2CC}
+.score{font-family:var(--px);font-size:26px;color:var(--c8)}
+.blink{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+button{font-family:var(--px);font-size:11px;line-height:1.4;padding:10px 12px;border:0;border-bottom:4px solid var(--c2);background:var(--c1);color:var(--c3);cursor:pointer;border-radius:0;outline-offset:2px}
+button:active{border-bottom-width:0;margin-top:4px}
+button.go{background:var(--c4);color:var(--c0);border-bottom-color:#B8890F}
+button:focus-visible{outline:3px dashed var(--c8)}
+button[aria-pressed="true"]{background:var(--c8);color:var(--c0);border-bottom-color:#1D7F99}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.row .btns{display:flex;gap:8px;flex-wrap:wrap}
+.help{margin:0;color:#B5B2CC;font-size:19px}
+.credit{margin-top:6px;padding-top:10px;border-top:4px dotted var(--c2);font-family:var(--px);font-size:10px;line-height:1.6;color:#B5B2CC;text-align:center}
+@media (prefers-reduced-motion: reduce){.blink{animation:none}}
+</style>
+
+<div class="wrap">
+  <h1>ESQUADRÃO ESPELHO</h1>
+  <div class="hud" aria-live="polite">
+    <span>PONTOS <b id="hScore">000000</b></span>
+    <span>ONDA <b id="hWave">01</b></span>
+    <span>ESQUADRÃO <b id="hSym">x1</b></span>
+    <span class="hearts" id="hHearts" aria-label="vidas"></span>
+  </div>
+  <div class="screen" id="screen">
+    <canvas id="cv" aria-label="Tela do jogo"></canvas>
+    <div class="banner" id="banner" hidden></div>
+    <div class="overlay" id="overlay"></div>
+  </div>
+  <div class="row">
+    <p class="help">Mover: WASD/setas · mirar: mouse · celular: arraste o dedo</p>
+    <div class="btns">
+      <button id="btnPause" type="button">PAUSA</button>
+      <button id="btnSound" type="button" aria-pressed="true">SOM</button>
+      <button id="btnXray" type="button" aria-pressed="false">RAIO-X</button>
+    </div>
+  </div>
+  <footer class="credit">Desenvolvido por Lucas Araújo</footer>
+</div>
+
+<script>
+(() => {
+'use strict';
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI * 2;
+const PAL = {k:'#0D0B14', d:'#22203A', g:'#3E3B65', w:'#F2F0E5', y:'#FFD23F', o:'#F2724B', r:'#E43B6D', n:'#5BD970', c:'#3EC5E8', p:'#9A6BFF'};
+const SQUAD = [PAL.y, PAL.o, PAL.r, PAL.n, PAL.p, PAL.c];
+
+// ================= o motor: cada nave do esquadrão é uma matriz 2×2 aplicada a você =================
+// Cópia i: posição Aᵢ·p, mira Aᵢ·a, tiro Aᵢ·v. {Aᵢ} = rotações R(2πk/n) e reflexões R(2πk/n)·F, F = [−1 0; 0 1].
+// Até o desenho da nave usa isso: cada pixel do sprite passa pela matriz Aᵢ·R(φ).
+const R = t => [Math.cos(t), -Math.sin(t), Math.sin(t), Math.cos(t)];
+const F = [-1, 0, 0, 1];
+const mm = (A, B) => [A[0]*B[0]+A[1]*B[2], A[0]*B[1]+A[1]*B[3], A[2]*B[0]+A[3]*B[2], A[2]*B[1]+A[3]*B[3]];
+const ap = (A, v) => [A[0]*v[0] + A[1]*v[1], A[2]*v[0] + A[3]*v[1]];
+const LEVELS = [{n:1, m:false}, {n:1, m:true}, {n:2, m:true}, {n:3, m:true}, {n:4, m:true}, {n:6, m:true}];
+function group(L){
+  const {n, m} = LEVELS[L], out = [];
+  for (let k = 0; k < n; k++) out.push({A:R(TAU*k/n), name: k ? `R ${Math.round(360*k/n)}°` : 'I'});
+  if (m) for (let k = 0; k < n; k++) out.push({A:mm(R(TAU*k/n), F), name:`espelho ${Math.round((90 + 180*k/n) % 180)}°`});
+  return out.map((g, i) => ({...g, col: i === 0 ? PAL.w : SQUAD[(i - 1) % SQUAD.length]}));
+}
+
+// ================= sprites (y para cima na matemática, mas escritos de cima para baixo) =================
+const SPR = {
+  ship: ['...#.....','...##....','..#o##...','#######..','##o######','#######..','..#o##...','...##....','...#.....'],
+  blobA:['..###..','.#####.','##o#o##','#######','#######','#.#.#.#','.......'],
+  blobB:['.......','..###..','.#####.','##o#o##','#######','#######','.#.#.#.'],
+  dart: ['##...','.###.','..###','.###.','##...'],
+  brute:['...#####...','..#######..','.#########.','##..###..##','##..###..##','###########','####...####','.#########.','..#.#.#.#..','..#######..','...#####...'],
+  orbit:['#######','#.....#','#.###.#','#.#o#.#','#.###.#','#.....#','#######'],
+  prism:['..#..','.###.','#####','.###.','..#..'],
+  heart:['.#.#.','#####','#####','.###.','..#..'],
+};
+function blit(b, spr, cx, cy, col, acc){
+  const h = spr.length, w = spr[0].length, ox = Math.round(cx - w/2), oy = Math.round(cy - h/2);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++){ const ch = spr[j][i]; if (ch === '.') continue;
+    b.fillStyle = ch === 'o' ? (acc || PAL.k) : col; b.fillRect(ox + i, oy + j, 1, 1); }
+}
+// desenha o sprite transformado por B (2×2, ortogonal): mapeamento inverso pixel a pixel
+function blitT(b, spr, cx, cy, B, col, acc){
+  const h = spr.length, w = spr[0].length, r = Math.ceil(Math.hypot(w, h)/2) + 1;
+  const Bt = [B[0], B[2], B[1], B[3]]; // inversa de uma matriz ortogonal = transposta
+  const X0 = Math.round(cx), Y0 = Math.round(cy);
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++){
+    const q = ap(Bt, [x, -y]); // tela → sprite (y da tela cresce para baixo)
+    const i = Math.round(q[0] + (w-1)/2), j = Math.round((h-1)/2 - q[1]);
+    if (i < 0 || j < 0 || i >= w || j >= h) continue; const ch = spr[j][i]; if (ch === '.') continue;
+    b.fillStyle = ch === 'o' ? (acc || PAL.k) : col; b.fillRect(X0 + x, Y0 + y, 1, 1);
+  }
+}
+
+// ================= som 8-bit =================
+let ac = null, soundOn = true;
+function audio(){ if (!ac){ try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } } if (ac && ac.state === 'suspended') ac.resume(); }
+function beep(f, d, type, v, f2){ if (!ac || !soundOn) return; const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime;
+  o.type = type || 'square'; o.frequency.setValueAtTime(f, n); if (f2) o.frequency.exponentialRampToValueAtTime(f2, n + d);
+  g.gain.setValueAtTime(v || 0.05, n); g.gain.exponentialRampToValueAtTime(0.0008, n + d); o.connect(g).connect(ac.destination); o.start(n); o.stop(n + d); }
+function noise(d, v){ if (!ac || !soundOn) return; const len = Math.floor(ac.sampleRate*d), buf = ac.createBuffer(1, len, ac.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random()*2 - 1) * Math.pow(1 - i/len, 2);
+  const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = v || 0.12; s.buffer = buf; s.connect(g).connect(ac.destination); s.start(); }
+const sfx = {
+  pew(){ beep(880, 0.05, 'square', 0.012, 440); },
+  boom(big){ noise(big ? 0.45 : 0.18, big ? 0.2 : 0.09); beep(big ? 90 : 160, big ? 0.4 : 0.15, 'square', 0.05, 40); },
+  hurt(){ beep(220, 0.35, 'sawtooth', 0.07, 55); noise(0.3, 0.15); },
+  up(){ [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.09, 'square', 0.05), i*70)); },
+  wave(){ [392, 523].forEach((f, i) => setTimeout(() => beep(f, 0.12, 'triangle', 0.08), i*110)); },
+};
+
+// ================= estado =================
+const L = 192; // resolução interna em pixels
+const buf = document.createElement('canvas'); buf.width = buf.height = L; const b = buf.getContext('2d');
+const SC = L*0.47, X = x => L/2 + x*SC, Y = y => L/2 - y*SC;
+let W = 600, DPR = 1;
+let state = 'menu', sym = 0, G = group(5), score = 0, combo = 1, comboT = 0, hearts = 3, invul = 0;
+let wave = 0, toSpawn = 0, spawnT = 0, bannerT = 0, t = 0, shake = 0, fireT = 0, shotN = 0;
+let P = [0, -0.2], aim = [0, 1], vel = [0, 0];
+let bullets = [], enemies = [], parts = [], drops = [];
+let xray = false, best = 0, mouse = null, mouseT = -9, joy = null;
+const keys = new Set();
+const stars = Array.from({length:46}, () => { const a = Math.random()*TAU, r = Math.sqrt(Math.random())*0.98; return [Math.cos(a)*r, Math.sin(a)*r, Math.random()*TAU]; });
+try { best = Number(localStorage.getItem('esquadrao-best')) || 0; } catch (e) {}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({best}));
+
+// fundo fixo: borda da arena em pixels (anel com pontilhado)
+const bg = document.createElement('canvas'); bg.width = bg.height = L; const g0 = bg.getContext('2d');
+g0.fillStyle = PAL.k; g0.fillRect(0, 0, L, L);
+for (let y = 0; y < L; y++) for (let x = 0; x < L; x++){
+  const d = Math.hypot(x + 0.5 - L/2, y + 0.5 - L/2) / SC;
+  if (d > 1.0 && d < 1.035) { g0.fillStyle = PAL.g; g0.fillRect(x, y, 1, 1); }
+  else if (d >= 1.035 && d < 1.06 && (x + y) % 2 === 0){ g0.fillStyle = PAL.d; g0.fillRect(x, y, 1, 1); }
+  else if (d > 1.06){ if ((x + y) % 4 === 0) { g0.fillStyle = PAL.d; g0.fillRect(x, y, 1, 1); } }
+}
+
+// ================= jogo =================
+function setBanner(txt, dur){ const el = $('banner'); el.textContent = txt; el.hidden = false; bannerT = dur; }
+function startGame(){
+  audio();
+  state = 'play'; sym = 0; G = group(sym); score = 0; combo = 1; hearts = 3; invul = 1.5;
+  wave = 0; bullets = []; enemies = []; parts = []; drops = []; P = [0, -0.2]; vel = [0, 0]; nextWave(); hideOverlay(); hud();
+}
+function nextWave(){ wave++; toSpawn = 6 + wave*4; spawnT = 0.6; if (state === 'play'){ setBanner(`ONDA ${String(wave).padStart(2, '0')}`, 1.5); sfx.wave(); } }
+const n2 = v => Math.hypot(v[0], v[1]) || 1;
+function spawn(){
+  const a = Math.random()*TAU, p = [Math.cos(a)*1.04, Math.sin(a)*1.04], roll = Math.random(), w = wave; let e;
+  if (w >= 3 && roll < 0.12) e = {type:'brute', r:0.065, hp:7, sp:0.12, col:PAL.o};
+  else if (w >= 2 && roll < 0.4){ const d = n2([P[0]-p[0], P[1]-p[1]]); e = {type:'dart', r:0.028, hp:1, sp:0.55 + w*0.02, col:PAL.c, dir:[(P[0]-p[0])/d, (P[1]-p[1])/d]}; }
+  else if (w >= 4 && roll < 0.55) e = {type:'orbit', r:0.035, hp:2, sp:0.3, col:PAL.n, ang:a, rad:1.0, spin:(Math.random() < .5 ? -1 : 1)*0.9};
+  else e = {type:'blob', r:0.036, hp:1, sp:0.2 + w*0.012, col:PAL.r};
+  e.x = p[0]; e.y = p[1]; e.flash = 0; e.max = e.hp; enemies.push(e);
+}
+function burst(x, y, cols, n, spd){ for (let i = 0; i < n; i++){ const a = Math.random()*TAU, s = spd*(0.3 + Math.random());
+  parts.push({x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, life:0.4 + Math.random()*0.5, col:cols[i % cols.length]}); } }
+function kill(e){
+  score += (e.type === 'brute' ? 50 : e.type === 'orbit' ? 20 : 10) * combo;
+  combo = Math.min(8, combo + 1); comboT = 1.6; shake = Math.max(shake, e.type === 'brute' ? 3 : 1);
+  burst(e.x, e.y, [e.col, PAL.w, PAL.y], e.type === 'brute' ? 40 : 14, e.type === 'brute' ? 0.7 : 0.45);
+  if (state === 'play') sfx.boom(e.type === 'brute');
+  if (e.type === 'brute') for (let i = 0; i < 3; i++){ const a = Math.random()*TAU;
+    enemies.push({type:'blob', r:0.03, hp:1, sp:0.26, col:PAL.r, x:e.x + Math.cos(a)*0.05, y:e.y + Math.sin(a)*0.05, flash:0, max:1}); }
+  if (Math.random() < 0.07) drops.push({x:e.x, y:e.y, kind: hearts < 3 && Math.random() < 0.4 ? 'heart' : 'prism', life:7});
+}
+function hurt(){
+  if (invul > 0) return;
+  hearts--; invul = 1.6; shake = 4; combo = 1; sfx.hurt();
+  burst(P[0], P[1], [PAL.w, PAL.r, PAL.o], 30, 0.6);
+  if (sym > 0){ sym--; G = group(sym); setBanner('PERDEU UMA NAVE', 1.2); }
+  if (hearts <= 0){ state = 'over'; if (score > best){ best = score; try { localStorage.setItem('esquadrao-best', String(best)); } catch (e) {} } gameOver(); }
+  hud();
+}
+function powerUp(){
+  if (sym < LEVELS.length - 1){ sym++; G = group(sym); setBanner(`ESQUADRÃO x${G.length}`, 1.4); burst(P[0], P[1], SQUAD, 30, 0.8); sfx.up(); }
+  else { score += 200; setBanner('+200', 1); sfx.up(); }
+}
+let hudCache = '';
+function hud(){
+  const key = `${score}|${wave}|${G.length}|${hearts}|${combo}`; if (key === hudCache) return; hudCache = key;
+  $('hScore').textContent = String(score).padStart(6, '0'); $('hWave').textContent = String(wave).padStart(2, '0');
+  $('hSym').textContent = `x${G.length}` + (combo > 1 ? ` C${combo}` : '');
+  const heart = on => `<svg viewBox="0 0 8 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="${on ? PAL.r : PAL.g}" d="M1 0h2v1h2V0h2v1h1v3h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-1h-1V1h1z"/></svg>`;
+  $('hHearts').innerHTML = [0,1,2].map(i => heart(i < hearts)).join(''); $('hHearts').setAttribute('aria-label', `${hearts} vidas`);
+}
+
+// ================= laço =================
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(0.033, (now - last)/1000); last = now;
+  if (state === 'play' || state === 'menu') update(dt);
+  draw(); requestAnimationFrame(loop);
+}
+function update(dt){
+  t += dt; const demo = state === 'menu';
+  let mv = [0, 0];
+  if (demo){ const tt = t*0.6, tg = [Math.sin(tt)*0.45, Math.sin(tt*1.7)*0.35]; mv = [(tg[0]-P[0])*3, (tg[1]-P[1])*3]; }
+  else {
+    if (keys.has('a') || keys.has('arrowleft')) mv[0] -= 1; if (keys.has('d') || keys.has('arrowright')) mv[0] += 1;
+    if (keys.has('w') || keys.has('arrowup')) mv[1] += 1;   if (keys.has('s') || keys.has('arrowdown')) mv[1] -= 1;
+    if (joy){ mv = [(joy.x - joy.ox)/45, -(joy.y - joy.oy)/45]; }
+    const m = Math.hypot(mv[0], mv[1]); if (m > 1){ mv[0] /= m; mv[1] /= m; }
+  }
+  vel[0] += (mv[0]*0.62 - vel[0])*Math.min(1, dt*14); vel[1] += (mv[1]*0.62 - vel[1])*Math.min(1, dt*14);
+  P[0] += vel[0]*dt; P[1] += vel[1]*dt;
+  const pr = Math.hypot(P[0], P[1]); if (pr > 0.9){ P[0] *= 0.9/pr; P[1] *= 0.9/pr; }
+  if (!demo && mouse && t - mouseT < 2.5){ const d = [mouse[0]-P[0], mouse[1]-P[1]], n = n2(d); aim = [d[0]/n, d[1]/n]; }
+  else { let bd = 9, be = null; for (const e of enemies){ const d = Math.hypot(e.x-P[0], e.y-P[1]); if (d < bd){ bd = d; be = e; } }
+    if (be){ const d = [be.x-P[0], be.y-P[1]], n = n2(d), na = [d[0]/n, d[1]/n];
+      aim = [aim[0] + (na[0]-aim[0])*Math.min(1, dt*12), aim[1] + (na[1]-aim[1])*Math.min(1, dt*12)]; const m = n2(aim); aim = [aim[0]/m, aim[1]/m]; } }
+  // tiro: cada nave dispara A·v a partir de A·p
+  fireT -= dt;
+  if (fireT <= 0){ fireT = 1/7; if (!demo && (shotN++ % 2 === 0)) sfx.pew();
+    for (const g of G){ const p = ap(g.A, [P[0] + aim[0]*0.04, P[1] + aim[1]*0.04]), v = ap(g.A, aim);
+      bullets.push({x:p[0], y:p[1], vx:v[0]*1.7, vy:v[1]*1.7, life:0.85, col:g.col}); } }
+  for (const s of bullets){ s.x += s.vx*dt; s.y += s.vy*dt; s.life -= dt; }
+  bullets = bullets.filter(s => s.life > 0 && Math.hypot(s.x, s.y) < 1.0);
+  if (toSpawn > 0){ spawnT -= dt; if (spawnT <= 0){ spawn(); toSpawn--; spawnT = Math.max(0.18, 0.75 - wave*0.05)*(0.6 + Math.random()*0.8); } }
+  else if (enemies.length === 0){ if (!demo) powerUp(); nextWave(); if (demo && wave > 3) wave = 1; }
+  for (const e of enemies){
+    if (e.type === 'dart'){ e.x += e.dir[0]*e.sp*dt; e.y += e.dir[1]*e.sp*dt; if (Math.hypot(e.x, e.y) > 1.12) e.hp = -99; }
+    else if (e.type === 'orbit'){ e.rad = Math.max(0.15, e.rad - 0.05*dt); e.ang += e.spin*dt; const tx = Math.cos(e.ang)*e.rad, ty = Math.sin(e.ang)*e.rad;
+      const d = [P[0]-e.x, P[1]-e.y], n = n2(d); e.x += (tx-e.x)*dt*2 + d[0]/n*0.08*dt; e.y += (ty-e.y)*dt*2 + d[1]/n*0.08*dt; }
+    else { const d = [P[0]-e.x, P[1]-e.y], n = n2(d); e.x += d[0]/n*e.sp*dt; e.y += d[1]/n*e.sp*dt; }
+    e.flash = Math.max(0, e.flash - dt*8);
+    for (const s of bullets){ if (s.life > 0 && Math.hypot(s.x-e.x, s.y-e.y) < e.r + 0.012){ s.life = 0; e.hp--; e.flash = 1; burst(s.x, s.y, [s.col], 2, 0.25); } }
+    if (!demo && Math.hypot(P[0]-e.x, P[1]-e.y) < e.r + 0.024){ hurt(); e.hp = Math.min(e.hp, 0); }
+  }
+  for (const e of enemies) if (e.hp <= 0 && e.hp > -50) kill(e);
+  enemies = enemies.filter(e => e.hp > 0);
+  for (const d of drops){ d.life -= dt; if (!demo && Math.hypot(P[0]-d.x, P[1]-d.y) < 0.05){ d.life = 0; if (d.kind === 'heart'){ hearts = Math.min(3, hearts + 1); sfx.up(); } else powerUp(); } }
+  drops = drops.filter(d => d.life > 0);
+  for (const p of parts){ p.x += p.vx*dt; p.y += p.vy*dt; p.vx *= 0.93; p.vy *= 0.93; p.life -= dt; }
+  parts = parts.filter(p => p.life > 0);
+  comboT -= dt; if (comboT <= 0) combo = 1;
+  invul = Math.max(0, invul - dt); shake = Math.max(0, shake - dt*12);
+  if (bannerT > 0){ bannerT -= dt; if (bannerT <= 0) $('banner').hidden = true; }
+  if (!demo) hud();
+}
+
+// ================= desenho =================
+function resize(){ const r = $('screen').getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1); W = Math.max(200, r.width - 8); cv.width = W*DPR; cv.height = W*DPR; }
+window.addEventListener('resize', resize);
+function draw(){
+  b.imageSmoothingEnabled = false; b.drawImage(bg, 0, 0);
+  // estrelas
+  for (const s of stars){ const on = reduced ? 1 : Math.sin(t*2 + s[2]) > -0.3; if (on){ b.fillStyle = Math.sin(s[2]*3) > 0.6 ? PAL.g : PAL.d; b.fillRect(Math.round(X(s[0])), Math.round(Y(s[1])), 1, 1); } }
+  // linhas dos espelhos (raio-X): pontilhado de pixels
+  const lv = LEVELS[sym];
+  if (xray && lv.m) for (let k = 0; k < lv.n; k++){ const th = Math.PI/2 + Math.PI*k/lv.n;
+    for (let s = -1; s <= 1; s += 0.012){ if (Math.round(s/0.012) % 3) continue; b.fillStyle = PAL.c; b.fillRect(Math.round(X(Math.cos(th)*s)), Math.round(Y(Math.sin(th)*s)), 1, 1); } }
+  // partículas e tiros
+  for (const p of parts){ if (p.life < 0.15 && Math.random() < 0.5) continue; b.fillStyle = p.col; b.fillRect(Math.round(X(p.x)), Math.round(Y(p.y)), 1, 1); }
+  for (const s of bullets){ b.fillStyle = s.col; b.fillRect(Math.round(X(s.x)) - 1, Math.round(Y(s.y)) - 1, 2, 2); }
+  // itens
+  for (const d of drops){ if (d.life < 2 && !reduced && Math.sin(t*20) < 0) continue;
+    blit(b, d.kind === 'heart' ? SPR.heart : SPR.prism, X(d.x), Y(d.y), d.kind === 'heart' ? PAL.r : SQUAD[Math.floor(t*8) % SQUAD.length]); }
+  // inimigos
+  for (const e of enemies){
+    const col = e.flash > 0.5 ? PAL.w : e.col;
+    if (e.type === 'dart'){ blitT(b, SPR.dart, X(e.x), Y(e.y), R(Math.atan2(e.dir[1], e.dir[0])), col); }
+    else if (e.type === 'brute'){ blit(b, SPR.brute, X(e.x), Y(e.y), col, PAL.k);
+      if (e.hp < e.max){ b.fillStyle = PAL.w; b.fillRect(Math.round(X(e.x)) - 5, Math.round(Y(e.y)) - 9, Math.round(10*e.hp/e.max), 1); } }
+    else if (e.type === 'orbit') blit(b, SPR.orbit, X(e.x), Y(e.y), col, PAL.y);
+    else blit(b, Math.floor(t*4 + e.x*10) % 2 ? SPR.blobA : SPR.blobB, X(e.x), Y(e.y), col, PAL.k);
+  }
+  // esquadrão: cada nave = sprite transformado por Aᵢ·R(φ)
+  const phi = Math.atan2(aim[1], aim[0]);
+  for (let i = G.length - 1; i >= 0; i--){
+    const g = G[i], p = ap(g.A, P), me = i === 0;
+    if (me && invul > 0 && state === 'play' && !reduced && Math.floor(t*14) % 2) continue;
+    blitT(b, SPR.ship, X(p[0]), Y(p[1]), mm(g.A, R(phi)), g.col, me ? PAL.c : PAL.k);
+  }
+  // tela final, ampliada sem suavizar
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = PAL.k; ctx.fillRect(0, 0, cv.width, cv.height);
+  const k = cv.width / L, sx = reduced ? 0 : Math.round((Math.random()-0.5)*shake)*k, sy = reduced ? 0 : Math.round((Math.random()-0.5)*shake)*k;
+  ctx.drawImage(buf, sx, sy, cv.width, cv.height);
+  // rótulos do raio-X na resolução cheia
+  if (xray){ ctx.font = `${Math.round(18*DPR)}px VT323, monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let i = 0; i < G.length; i++){ const p = ap(G[i].A, P); const x = X(p[0])*k, y = (Y(p[1]) + 7)*k;
+      ctx.fillStyle = PAL.k; ctx.fillText(i ? G[i].name : 'você (I)', x + 2, y + 2); ctx.fillStyle = PAL.c; ctx.fillText(i ? G[i].name : 'você (I)', x, y); }
+    ctx.textAlign = 'left'; ctx.fillStyle = PAL.c; ctx.fillText('cada nave = matriz × você', 10*DPR, cv.height - 26*DPR); }
+  if (joy && state === 'play'){ ctx.strokeStyle = PAL.g; ctx.lineWidth = 3*DPR; ctx.strokeRect((joy.ox - 40)*DPR, (joy.oy - 40)*DPR, 80*DPR, 80*DPR);
+    ctx.fillStyle = PAL.g; ctx.fillRect((joy.x - 10)*DPR, (joy.y - 10)*DPR, 20*DPR, 20*DPR); }
+}
+
+// ================= telas =================
+function showOverlay(html){ const o = $('overlay'); o.innerHTML = `<div class="win">${html}</div>`; o.hidden = false; }
+function hideOverlay(){ $('overlay').hidden = true; }
+function menu(){
+  state = 'menu'; sym = 3; G = group(sym); enemies = []; bullets = []; wave = 0; nextWave();
+  showOverlay(`<h2>ESQUADRÃO<br>ESPELHO</h2>
+    <p>Sua nave não voa sozinha: o esquadrão copia cada movimento seu, espelhado.</p>
+    <p class="dim">Pegue os prismas para chamar mais naves. Levou dano? Perde uma vida e uma nave.</p>
+    ${best ? `<p class="dim">RECORDE ${String(best).padStart(6, '0')}</p>` : ''}
+    <div><button class="go blink" type="button" id="play">APERTE START</button></div>`);
+  $('play').addEventListener('click', startGame);
+}
+function gameOver(){
+  showOverlay(`<h2>GAME OVER</h2><div class="score">${String(score).padStart(6, '0')}</div>
+    <p class="dim">ONDA ${String(wave).padStart(2, '0')} · RECORDE ${String(best).padStart(6, '0')}</p>
+    <div><button class="go" type="button" id="again">CONTINUAR?</button></div>`);
+  $('again').addEventListener('click', startGame);
+}
+function pause(on){
+  if (on && state === 'play'){ state = 'pause'; showOverlay(`<h2 class="blink">PAUSA</h2><div><button class="go" type="button" id="resume">VOLTAR</button></div>`);
+    $('resume').addEventListener('click', () => pause(false)); }
+  else if (!on && state === 'pause'){ state = 'play'; hideOverlay(); last = performance.now(); }
+}
+
+// ================= controles =================
+window.addEventListener('keydown', e => { const k = e.key.toLowerCase();
+  if (['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){ keys.add(k); if (k.startsWith('arrow')) e.preventDefault(); }
+  if (k === 'p' || k === 'escape') pause(state === 'play');
+  if ((k === 'enter' || k === ' ') && (state === 'menu' || state === 'over') && document.activeElement?.tagName !== 'BUTTON'){ e.preventDefault(); startGame(); } });
+window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => { keys.clear(); pause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+const toWorld = e => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left)/r.width*L, y = (e.clientY - r.top)/r.height*L; return [(x - L/2)/SC, -(y - L/2)/SC]; };
+const toCss = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left)/r.width*W, (e.clientY - r.top)/r.height*W]; };
+cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse'){ mouse = toWorld(e); mouseT = t; } if (joy){ const q = toCss(e); joy.x = q[0]; joy.y = q[1]; } });
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const q = toCss(e); joy = {ox:q[0], oy:q[1], x:q[0], y:q[1]}; cv.setPointerCapture(e.pointerId); });
+const endJoy = () => { joy = null; }; cv.addEventListener('pointerup', endJoy); cv.addEventListener('pointercancel', endJoy);
+$('btnPause').addEventListener('click', () => pause(state === 'play'));
+$('btnSound').addEventListener('click', () => { soundOn = !soundOn; $('btnSound').setAttribute('aria-pressed', String(soundOn)); if (soundOn) audio(); });
+$('btnXray').addEventListener('click', () => { xray = !xray; $('btnXray').setAttribute('aria-pressed', String(xray)); });
+
+function boot(data){ if (data && data.best > best) best = data.best; resize(); G = group(0); hud(); menu(); requestAnimationFrame(loop); }
+hot?.ready ? hot.ready(boot) : boot(hot?.data ?? null);
+})();
+</script>
+
+</body></html>
